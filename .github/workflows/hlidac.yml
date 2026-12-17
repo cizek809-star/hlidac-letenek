@@ -1,0 +1,43 @@
+name: Hlidac letenek
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # každých 15 min (GitHub může běh zpozdit o pár minut)
+  workflow_dispatch:          # ruční spuštění tlačítkem "Run workflow"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hlidac
+  cancel-in-progress: false
+
+jobs:
+  hlidej:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Obnovit stav (seen.json)
+        uses: actions/cache/restore@v4
+        with:
+          path: seen.json
+          key: seen-${{ github.run_id }}
+          restore-keys: seen-
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Spustit hlídač
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python hlidac.py
+
+      - name: Uložit stav
+        if: always() && hashFiles('seen.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: seen.json
+          key: seen-${{ github.run_id }}
